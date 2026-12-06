@@ -19,7 +19,7 @@
 
 services:
   web:
-    image: steamcmd/api:debug
+    image: steamcmd/api:{{ steamcmd_version }}
     restart: unless-stopped
     deploy:
       replicas: 3
@@ -74,7 +74,7 @@ services:
     stop_grace_period: 30s
 
   job:
-    image: steamcmd/api:debug
+    image: steamcmd/api:{{ steamcmd_version }}
     restart: unless-stopped
     deploy:
       replicas: 3
@@ -102,7 +102,7 @@ services:
     stop_grace_period: 30s
 
   beat:
-    image: steamcmd/api:debug
+    image: steamcmd/api:{{ steamcmd_version }}
     restart: unless-stopped
     deploy:
       replicas: 1
