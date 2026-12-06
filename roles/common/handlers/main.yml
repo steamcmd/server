@@ -1,0 +1,7 @@
+---
+# handlers file for common
+
+- name: Restart systemd-resolved
+  service:
+    name: systemd-resolved
+    state: restarted

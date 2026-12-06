@@ -1,0 +1,23 @@
+---
+# tasks file for steamcmd
+
+- name: Create SteamCMD API data directory
+  ansible.builtin.file:
+    path: "{{ steamcmd_directory }}"
+    state: directory
+    owner: root
+    group: root
+
+- name: Store SteamCMD API Compose file
+  template:
+    src: compose.yml.j2
+    dest: "{{ steamcmd_directory }}/compose.yml"
+    owner: root
+    group: root
+    mode: 0644
+
+- name: Start SteamCMD API services
+  community.docker.docker_compose_v2:
+    project_src: "{{ steamcmd_directory }}"
+    remove_orphans: true
+    state: present

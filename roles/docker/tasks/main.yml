@@ -1,0 +1,8 @@
+---
+# tasks file for docker
+
+- name: Install Docker
+  include_tasks: install.yml
+
+- name: Configure Docker
+  include_tasks: configure.yml

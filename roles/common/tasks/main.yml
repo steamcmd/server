@@ -1,0 +1,30 @@
+---
+# tasks file for common
+
+- name: Reconfigure resolved
+  include_tasks: resolved.yml
+
+- name: Install Prerequisites
+  apt:
+    name: ['python3-pip', 'net-tools', 'htop']
+    state: present
+    update_cache: true
+
+- name: Configure MOTD
+  template:
+    src: motd.j2
+    dest: /etc/motd
+    owner: root
+    group: root
+    mode: 0644
+
+- name: List default MOTD components
+  shell: find /etc/update-motd.d -type f && find /etc/update-motd.d -type l
+  register: motd_default_files
+  changed_when: false
+
+- name: Disable default MOTD components
+  file:
+    path: "{{ item }}"
+    mode: 0644
+  with_items: "{{ motd_default_files.stdout_lines }}"

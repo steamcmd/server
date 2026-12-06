@@ -1,0 +1,10 @@
+---
+- name: Install SteamCMD Server
+  hosts: server.steamcmd.net
+  roles:
+    - { role: common,   tags: [ "common" ] }
+    - { role: docker,   tags: [ "docker" ] }
+    - { role: traefik,  tags: [ "traefik" ] }
+    - { role: steamcmd, tags: [ "steamcmd" ] }
+  vars:
+    steamcmd_version: "1.14.0"

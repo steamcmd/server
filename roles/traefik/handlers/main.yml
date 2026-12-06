@@ -1,0 +1,7 @@
+---
+# handlers file for traefik
+
+- name: Restart Traefik
+  community.docker.docker_compose_v2:
+    project_src: "{{ traefik_directory }}"
+    state: restarted

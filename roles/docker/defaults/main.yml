@@ -1,0 +1,6 @@
+---
+# defaults file for docker
+
+# application
+docker_networks: []
+docker_containers: []

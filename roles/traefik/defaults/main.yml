@@ -1,0 +1,8 @@
+---
+# defaults file for traefik
+
+traefik_directory: "/var/lib/traefik"
+
+# Let's Encrypt account contact; used for expiry and problem notices. Override
+# this with a real address, otherwise certificate issuance fails.
+traefik_acme_email: "api@steamcmd.net"

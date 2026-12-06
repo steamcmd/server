@@ -1,0 +1,7 @@
+---
+# handlers file for steamcmd
+
+- name: Restart SteamCDM API
+  community.docker.docker_compose_v2:
+    project_src: "{{ steamcmd_directory }}"
+    state: restarted

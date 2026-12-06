@@ -1,0 +1,6 @@
+---
+# defaults file for steamcmd
+
+steamcmd_version: "1.0.0"
+steamcmd_directory: "/var/lib/steamcmd"
+steamcmd_redis_password: "4jch9e2w4xptUqCSTq8lnyX"

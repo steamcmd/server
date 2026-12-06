@@ -1,0 +1,27 @@
+---
+# tasks file for steamcmd
+
+- name: Create Traefik data directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: 0700
+  with_items:
+    - "{{ traefik_directory }}"
+    - "{{ traefik_directory }}/letsencrypt"
+
+- name: Store Traefik Compose file
+  template:
+    src: compose.yml.j2
+    dest: "{{ traefik_directory }}/compose.yml"
+    owner: root
+    group: root
+    mode: 0644
+
+- name: Start Traefik container
+  community.docker.docker_compose_v2:
+    project_src: "{{ traefik_directory }}"
+    remove_orphans: true
+    state: present

@@ -1,0 +1,164 @@
+---
+# SteamCMD API stack, translated from the Kubernetes manifests in `manifests/`.
+#
+#   manifests/deployment-web.yaml    -> steamcmd-web   (Deployment, 3 replicas)
+#   manifests/deployment-job.yaml    -> steamcmd-job   (Deployment, 3 replicas)
+#   manifests/deployment-job.yaml    -> steamcmd-beat  (beat split out, 1 replica)
+#   manifests/statefulset-redis.yaml -> steamcmd-redis (StatefulSet, 1 replica)
+#   manifests/service-api.yaml       -> Traefik router "steamcmd-api"
+#   manifests/service-redis.yaml     -> "steamcmd-redis" DNS name
+#   manifests/pvc-redis.yaml         -> redis data bind mount
+#   manifests/ingress.yaml           -> Traefik labels on steamcmd-web
+#
+# No ports are published: Traefik reaches `steamcmd-web` over the shared
+# network, and the stack talks to Redis over its own `steamcmd`
+# network. The nginx-ingress CORS annotations from `manifests/ingress.yaml`
+# are reproduced with a Traefik Headers middleware (see the `web` labels);
+# the source-range denylist has no direct Traefik equivalent and is not
+# reproduced here.
+
+services:
+  web:
+    image: steamcmd/api:debug
+    restart: unless-stopped
+    deploy:
+      replicas: 3
+    environment:
+      VERSION: "{{ steamcmd_version }}"
+      CACHE: "True"
+      CACHE_TYPE: redis
+      CACHE_EXPIRATION: "0"
+      REDIS_URL: redis://:{{ steamcmd_redis_password }}@cache:6379/0
+      PYTHONUNBUFFERED: "1"
+      LOG_LEVEL: info
+      WORKERS: "4"
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.steamcmd-api.rule=Host(`api.test.steamcmd.net`)
+      - traefik.http.routers.steamcmd-api.entrypoints=websecure
+      - traefik.http.routers.steamcmd-api.tls.certresolver=letsencrypt
+      - traefik.http.services.steamcmd-api.loadbalancer.server.port=8000
+      - traefik.http.services.steamcmd-api.loadbalancer.healthcheck.path=/health
+      - traefik.http.services.steamcmd-api.loadbalancer.healthcheck.interval=5s
+      - traefik.http.services.steamcmd-api.loadbalancer.healthcheck.timeout=3s
+      # CORS via the Headers middleware. These are Docker provider labels, so
+      # they must live on this (the routed) container, not in Traefik's CLI
+      # flags. Without accessControlAllowCredentials, a wildcard origin is
+      # returned literally as "*". Allow-Methods/Headers/Max-Age are only
+      # returned on preflight (OPTIONS) responses.
+      - traefik.http.middlewares.steamcmd-api-cors.headers.accessControlAllowOriginList=*
+      - traefik.http.middlewares.steamcmd-api-cors.headers.accessControlAllowMethods=GET,PUT,POST,DELETE,PATCH,OPTIONS
+      - traefik.http.middlewares.steamcmd-api-cors.headers.accessControlAllowHeaders=DNT,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization
+      - traefik.http.middlewares.steamcmd-api-cors.headers.accessControlMaxAge=1728000
+      - traefik.http.middlewares.steamcmd-api-cors.headers.addVaryHeader=true
+      # HSTS, matching the old nginx-ingress platform.
+      - traefik.http.middlewares.steamcmd-api-cors.headers.stsSeconds=31536000
+      - traefik.http.middlewares.steamcmd-api-cors.headers.stsIncludeSubdomains=true
+      # Strip the backend's "Server: uvicorn" header (empty value removes it).
+      - traefik.http.middlewares.steamcmd-api-cors.headers.customresponseheaders.Server=
+      - traefik.http.routers.steamcmd-api.middlewares=steamcmd-api-cors
+    networks:
+      - traefik
+      - steamcmd
+    depends_on:
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    stop_grace_period: 30s
+
+  job:
+    image: steamcmd/api:debug
+    restart: unless-stopped
+    deploy:
+      replicas: 3
+    entrypoint: ["celery"]
+    command:
+      - "-A"
+      - "job"
+      - "worker"
+      - "--loglevel=info"
+      - "--concurrency=10"
+      - "--pidfile"
+      - "/tmp/celery.pid"
+    environment:
+      CACHE: "True"
+      CACHE_TYPE: redis
+      CACHE_EXPIRATION: "0"
+      REDIS_URL: redis://:{{ steamcmd_redis_password }}@cache:6379/0
+      PYTHONUNBUFFERED: "1"
+      LOG_LEVEL: debug
+    networks:
+      - steamcmd
+    depends_on:
+      cache:
+        condition: service_healthy
+    stop_grace_period: 30s
+
+  beat:
+    image: steamcmd/api:debug
+    restart: unless-stopped
+    deploy:
+      replicas: 1
+    entrypoint: ["celery"]
+    command:
+      - "-A"
+      - "job"
+      - "beat"
+      - "--loglevel=info"
+      - "--schedule"
+      - "/tmp/celerybeat-schedule"
+      - "--pidfile"
+      - "/tmp/celerybeat.pid"
+    environment:
+      CACHE: "True"
+      CACHE_TYPE: redis
+      CACHE_EXPIRATION: "0"
+      REDIS_URL: redis://:{{ steamcmd_redis_password }}@cache:6379/0
+      PYTHONUNBUFFERED: "1"
+      LOG_LEVEL: debug
+    networks:
+      - steamcmd
+    depends_on:
+      cache:
+        condition: service_healthy
+    stop_grace_period: 30s
+
+  cache:
+    image: valkey/valkey:9.2.1
+    restart: unless-stopped
+    deploy:
+      replicas: 1
+    command:
+      - valkey-server
+      - --requirepass
+      - {{ steamcmd_redis_password }}
+      - --appendonly
+      - "yes"
+      #- --save
+      #- ""
+    volumes:
+      - {{ steamcmd_directory }}/redis:/data
+    networks:
+      - steamcmd
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - valkey-cli -a "{{ steamcmd_redis_password }}" ping | grep -q PONG
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  traefik:
+    external: true
+    name: traefik
+  steamcmd:
+    name: steamcmd

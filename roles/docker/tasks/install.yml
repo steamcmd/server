@@ -1,0 +1,45 @@
+---
+# tasks file for docker / install
+
+- name: Install APT prerequisites
+  apt:
+    name: ["ca-certificates", "curl", "python3-debian"]
+    state: present
+  become: true
+
+- name: Install PIP prerequisites
+  pip:
+    name: docker
+    state: present
+    break_system_packages: true
+  become: true
+
+- name: Add Docker APT repository
+  deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/debian
+    suites: '{{ ansible_facts["distribution_release"] }}'
+    components: stable
+    architectures: amd64
+    signed_by: https://download.docker.com/linux/debian/gpg
+  become: true
+
+- name: Install Docker
+  apt:
+    name:
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-ce
+      - docker-ce-cli
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+  become: true
+
+- name: Enable and start Docker
+  service:
+    name: docker
+    state: started
+    enabled: true
+  become: true

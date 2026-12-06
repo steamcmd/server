@@ -1,0 +1,24 @@
+---
+# tasks file for docker / configure
+
+- name: Create Docker networks
+  community.docker.docker_network:
+    name: "{{ item.name }}"
+    driver: "{{ item.driver | default('bridge') }}"
+    driver_options: "{{ item.driver_options | default(omit) }}"
+    docker_host: "unix:/{{ docker_socket }}"
+    ipam_config: "{{ item.ipam_config | default(omit) }}"
+    state: present
+  with_items: "{{ docker_networks }}"
+  become: true
+
+- name: Create Docker containers
+  docker_container:
+    name: "{{ item.name }}"
+    image: "{{ item.image }}"
+    networks:
+      - name: "{{ item.network | default('local') }}"
+        ipv4_address: "{{ item.ip }}"
+    restart_policy: "{{ item.restart_policy | default('always') }}"
+  with_items: "{{ docker_containers }}"
+  become: true
