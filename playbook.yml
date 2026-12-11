@@ -7,4 +7,4 @@
     - { role: traefik,  tags: [ "traefik" ] }
     - { role: steamcmd, tags: [ "steamcmd" ] }
   vars:
-    steamcmd_version: "1.14.0"
+    steamcmd_version: "1.17.0"

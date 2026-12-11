@@ -34,7 +34,7 @@ services:
       WORKERS: "4"
     labels:
       - traefik.enable=true
-      - traefik.http.routers.steamcmd-api.rule=Host(`api.test.steamcmd.net`)
+      - traefik.http.routers.steamcmd-api.rule=Host(`{{ steamcmd_hostname }}`)
       - traefik.http.routers.steamcmd-api.entrypoints=websecure
       - traefik.http.routers.steamcmd-api.tls.certresolver=letsencrypt
       - traefik.http.services.steamcmd-api.loadbalancer.server.port=8000
@@ -131,18 +131,16 @@ services:
     stop_grace_period: 30s
 
   cache:
-    image: valkey/valkey:9.2.1
+    image: redis:7.4.2
     restart: unless-stopped
     deploy:
       replicas: 1
     command:
-      - valkey-server
+      - redis-server
       - --requirepass
       - {{ steamcmd_redis_password }}
       - --appendonly
       - "yes"
-      #- --save
-      #- ""
     volumes:
       - {{ steamcmd_directory }}/redis:/data
     networks:
@@ -150,7 +148,7 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - valkey-cli -a "{{ steamcmd_redis_password }}" ping | grep -q PONG
+        - redis-cli -a "{{ steamcmd_redis_password }}" ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 5
